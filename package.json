@@ -1,0 +1,26 @@
+{
+  "name": "back4app-fengbro-ai-sveltekit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "svelte-kit sync && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "2.22.0",
+    "svelte": "5.34.3",
+    "vite": "6.3.5"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-auto": "^7.0.1",
+    "svelte-check": "4.2.1",
+    "typescript": "5.8.3"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}

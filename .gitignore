@@ -1,0 +1,14 @@
+node_modules/
+.svelte-kit/
+.vercel/
+build/
+dist/
+.env
+.env.*
+!.env.example
+.playwright-mcp/
+*.log
+fengbro-sveltekit-*.png
+src/app.css.bak
+src/lib/components/ModuleNav.svelte.bak
+*.bak
