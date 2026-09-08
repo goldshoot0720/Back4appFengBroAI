@@ -237,7 +237,7 @@ html.dark .ambient-topglow {
    ========================================================================== */
 
 .app-shell {
-  display: flex;
+  display: block;
   min-height: 100vh;
   min-height: 100dvh;
 }
@@ -490,8 +490,9 @@ html.dark .ambient-topglow {
 
 /* Tablet rail ---------------------------------------------------------- */
 .rail-nav {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
   z-index: var(--z-rail);
   display: none;
   flex-direction: column;
@@ -742,6 +743,11 @@ html.dark .ambient-topglow {
     display: flex;
   }
 
+  /* 內容讓開左側圖示欄 */
+  .app-shell {
+    padding-left: 4.75rem;
+  }
+
   .dock,
   .sheet,
   .sheet-backdrop {
@@ -756,6 +762,10 @@ html.dark .ambient-topglow {
 @media (min-width: 1024px) {
   .rail-nav {
     display: none;
+  }
+
+  .app-shell {
+    padding-left: 0;
   }
 
   .top-tabs {
