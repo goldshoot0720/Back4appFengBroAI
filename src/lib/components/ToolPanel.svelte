@@ -4,6 +4,10 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
+  import ChartColumn from '@lucide/svelte/icons/chart-column';
+  import Play from '@lucide/svelte/icons/play';
+  import Smartphone from '@lucide/svelte/icons/smartphone';
+  import Tags from '@lucide/svelte/icons/tags';
 
   type FinanceGroup = 'tw' | 'us' | 'asia' | 'korea' | 'fx' | 'commodities' | 'crypto' | 'rates' | 'valuation';
 
@@ -354,7 +358,7 @@
 <section class="tool-console" aria-label="鋒兄工具">
   <section class="tool-rail" aria-label="鋒兄工具分頁">
     {#each tabs as tab}
-      <button class:active={toolTab === tab.id} type="button" on:click={() => selectTab(tab.id)}>{tab.label}</button>
+      <button class:active={toolTab === tab.id} aria-pressed={toolTab === tab.id} type="button" on:click={() => selectTab(tab.id)}>{tab.label}</button>
     {/each}
   </section>
 
@@ -362,7 +366,7 @@
     <section class="tool-section theme-price">
       <div class="tool-hero">
         <div class="tool-identity">
-          <span class="tool-icon">⌕</span>
+          <span class="tool-icon"><Tags size={21} /></span>
           <div>
             <h3>鋒兄比價</h3>
             <p>貼上 PChome 或 momo 商品網址，即時解析商品頁並嘗試串 BigGo 歷史價格。</p>
@@ -386,8 +390,8 @@
             </button>
           </div>
         </label>
-        <button class="method-card selected" type="button"><strong>BigGo API</strong><span>即時查商品與歷史價格</span></button>
-        <button class="method-card" type="button"><strong>PChome API</strong><span>BigGo 被限流時仍可回傳目前價格</span></button>
+        <div class="method-card selected"><strong>BigGo API</strong><span>即時查商品與歷史價格</span></div>
+        <div class="method-card"><strong>PChome API</strong><span>BigGo 被限流時仍可回傳目前價格</span></div>
       </div>
 
       {#if priceError}<div class="tool-alert">{priceError}</div>{/if}
@@ -433,7 +437,7 @@
     <section class="tool-section theme-phone">
       <div class="tool-hero">
         <div class="tool-identity">
-          <span class="tool-icon">▯</span>
+          <span class="tool-icon"><Smartphone size={21} /></span>
           <div>
             <h3>手機比價</h3>
             <p>即時抓地標網通與傑昇通信，合併同型號手機價格。</p>
@@ -493,7 +497,7 @@
     <section class="tool-section theme-tube">
       <div class="tool-hero">
         <div class="tool-identity">
-          <span class="tool-icon">▷</span>
+          <span class="tool-icon"><Play size={21} /></span>
           <div><p class="tool-eyebrow">FENGBRO TUBE</p><h3>鋒兄Tube</h3><p>即時讀取 YouTube RSS feed，整理三天內新影片與每個頻道最新影片。</p></div>
         </div>
         <div class="tool-actions">
@@ -542,7 +546,7 @@
     <section class="tool-section theme-finance">
       <div class="tool-hero">
         <div class="tool-identity">
-          <span class="tool-icon">▥</span>
+          <span class="tool-icon"><ChartColumn size={21} /></span>
           <div><p class="tool-eyebrow">FENGBRO FINANCE</p><h3>鋒兄金融</h3><p>即時讀取 Yahoo Finance 與 Multpl，整理台股、美股、匯率、商品與 Shiller PE。</p></div>
         </div>
         <div class="tool-actions"><span class="tool-badge">更新：{formatDate(financeResult?.fetchedAt)}</span><button class="tool-primary" type="button" disabled={financeLoading} on:click={loadFinance}>{financeLoading ? '讀取中...' : '重新整理'}</button></div>
@@ -554,7 +558,7 @@
 
       {#if shillerQuote}
         <div class="finance-hero">
-          <div class="tool-identity"><span class="tool-icon">▥</span><div><h4>{shillerQuote.name}</h4><p>Max: {formatNumber(shillerQuote.high52)} ({financeResult?.shillerPe.recordHighDate}) / {formatDate(shillerQuote.lastUpdated)}</p></div></div>
+          <div class="tool-identity"><span class="tool-icon"><ChartColumn size={21} /></span><div><h4>{shillerQuote.name}</h4><p>Max: {formatNumber(shillerQuote.high52)} ({financeResult?.shillerPe.recordHighDate}) / {formatDate(shillerQuote.lastUpdated)}</p></div></div>
           <div><span>CURRENT</span><strong>{formatNumber(shillerQuote.price)}</strong><button type="button" on:click={() => openUrl(shillerQuote.sourceUrl)}>multpl.com</button></div>
         </div>
       {/if}

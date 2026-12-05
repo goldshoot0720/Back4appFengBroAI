@@ -2,13 +2,11 @@
 
 鋒兄 AI 的 SvelteKit + Back4app 工作台。介面參考 `goldshoot0720/fengbroaiappwrite`，資料模組提供 CRUD、CSV 匯入與 CSV 匯出；鋒兄工具改為使用即時 API，不再使用寫死的靜態資料。
 
-## 介面（Impeccable 2026）
+## 工作台介面
 
-介面依 `goldshoot0720/fengbroaiappwrite` 重新設計：
-
-- 暖紙底 + 陶土強調色的 oklch 色票、髮絲線與淺陰影，標題使用襯線顯示字體。
-- 導覽依螢幕寬度切換：桌機（≥1024px）頂部主導覽＋工具子導覽、平板（768–1023px）左側圖示欄、手機（<768px）底部 dock 與「更多」全模組抽屜。
-- 主題切換 light / dark / 跟隨系統，選擇存在 `localStorage`（key：`fengbro:ui-theme`），並在 `app.html` 先行套用避免閃白。
+- 桌面側欄與手機導覽選單可切換各模組，頂端可切換亮色、深色或系統主題。
+- 訂閱首頁依幣別顯示費用，支援關鍵字搜尋與自動續訂狀態篩選。
+- 從首頁新增或點選紀錄即可開啟編輯視窗。清單下方提供 CSV 匯入、匯出與資料庫設定。
 
 ## 功能
 
@@ -46,7 +44,7 @@ VITE_BACK4APP_APP_ID=你的_Application_ID
 VITE_BACK4APP_MASTER_KEY=你的_Master_Key
 ```
 
-也可以在畫面中的「設定 Back4app」面板填入：
+也可以在畫面中的「資料庫設定」面板填入：
 
 - Parse Endpoint
 - Application ID

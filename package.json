@@ -10,6 +10,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@lucide/svelte": "1.88.0",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "2.22.0",
     "svelte": "5.34.3",

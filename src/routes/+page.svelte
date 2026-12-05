@@ -1,6 +1,17 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+  import Database from '@lucide/svelte/icons/database';
+  import FileDown from '@lucide/svelte/icons/file-down';
+  import FileUp from '@lucide/svelte/icons/file-up';
+  import List from '@lucide/svelte/icons/list';
+  import Plus from '@lucide/svelte/icons/plus';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Search from '@lucide/svelte/icons/search';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import X from '@lucide/svelte/icons/x';
   import Back4appPanel from '$lib/components/Back4appPanel.svelte';
+  import ActionMenu from '$lib/components/ActionMenu.svelte';
   import AppNav from '$lib/components/AppNav.svelte';
   import RecordForm from '$lib/components/RecordForm.svelte';
   import RecordList from '$lib/components/RecordList.svelte';
@@ -37,26 +48,30 @@
   let importMessage = '';
   let syncMessage = '';
   let toolTab: ToolTab = 'price';
-  let dbPanelOpen = false;
+  let dialog: HTMLDialogElement;
+  let panel: 'record' | 'database' = 'record';
+  let fileInput: HTMLInputElement;
+  let renewalFilter = 'all';
+  let saving = false;
+  let dialogMessage = '';
+  let draftConfig: Back4appConfig = { ...defaultBack4appConfig };
+  let requestId = 0;
   let loadingRecords = false;
   let dbConfig: Back4appConfig = { ...defaultBack4appConfig };
   let mode: RepositoryMode = 'localStorage';
 
-  $: activeSurfaceLabel = activeModule.id === 'tools' ? toolTabLabel(toolTab) : activeModule.short;
-  $: mode = getRepository(activeModule).mode;
-  $: filteredRecords = sortRecords(
-    activeModule,
-    records.filter((item) => {
-      const needle = query.trim().toLowerCase();
-      if (!needle) return true;
-      return activeModule.fields.some((field) => String(item[field.key] ?? '').toLowerCase().includes(needle));
-    })
-  );
-  $: totalAmount = records.reduce((sum, item) => {
-    const price = Number(item.price ?? item.deposit ?? 0);
-    const amount = Number(item.amount ?? 1);
-    return sum + (Number.isFinite(price) ? price : 0) * (Number.isFinite(amount) ? amount : 1);
-  }, 0);
+  $: mode = isBack4appReady(dbConfig) ? 'back4app' : 'localStorage';
+  $: subscription = activeModule.id === 'subscription';
+  $: filteredRecords = filterRecords(activeModule, records, query, renewalFilter);
+
+  function filterRecords(module: ModuleConfig, items: RecordItem[], search: string, filter: string) {
+    const needle = search.trim().toLowerCase();
+    return sortRecords(module, items.filter((item) => {
+      const auto = item.continue === true || item.continue === 'true';
+      if (module.id === 'subscription' && filter !== 'all' && auto !== (filter === 'auto')) return false;
+      return !needle || module.fields.some((field) => String(item[field.key] ?? '').toLowerCase().includes(needle));
+    }));
+  }
 
   onMount(() => {
     dbConfig = loadBack4appConfig();
@@ -72,55 +87,68 @@
     form = createBlankRecord(module);
     editingId = '';
     query = '';
+    renewalFilter = 'all';
+    records = [];
     importMessage = '';
+    window.scrollTo(0, 0);
     await loadRecords(module);
   }
 
   async function loadRecords(module = activeModule) {
+    if (module.id !== activeModule.id) return;
+    const request = ++requestId;
     loadingRecords = true;
     syncMessage = '';
     const activeRepository = getRepository(module);
-    const activeMode = activeRepository.mode;
 
     try {
       const nextRecords = await activeRepository.list();
-      if (activeModule.id !== module.id) return;
+      if (request !== requestId) return;
       records = nextRecords;
-      syncMessage = `${activeMode === 'back4app' ? 'Back4app' : 'localStorage'} 已載入：${module.className} / ${records.length} 筆`;
     } catch (error) {
-      if (activeModule.id === module.id) {
+      if (request === requestId) {
         records = [];
         syncMessage = error instanceof Error ? error.message : '讀取資料失敗';
       }
     } finally {
-      if (activeModule.id === module.id) loadingRecords = false;
+      if (request === requestId) loadingRecords = false;
     }
   }
 
-  function cancelEdit() {
-    form = createBlankRecord(activeModule);
-    editingId = '';
+  async function showPanel(next: 'record' | 'database') {
+    panel = next;
+    dialogMessage = '';
+    await tick();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function openRecord(item?: RecordItem) {
+    form = { ...createBlankRecord(activeModule), ...item };
+    editingId = item?.id || '';
+    void showPanel('record');
+  }
+
+  function openDatabase() {
+    draftConfig = { ...dbConfig };
+    void showPanel('database');
   }
 
   async function submitRecord() {
+    if (saving) return;
+    saving = true;
     const module = activeModule;
-    const activeRepository = getRepository(module);
+    const repository = getRepository(module);
     const cleaned = normalizeRecord(module, form);
-
     try {
-      if (editingId) await activeRepository.update(editingId, cleaned);
-      else await activeRepository.create(cleaned);
-      cancelEdit();
+      if (editingId) await repository.update(editingId, cleaned);
+      else await repository.create(cleaned);
+      dialog.close();
       await loadRecords(module);
     } catch (error) {
-      syncMessage = error instanceof Error ? error.message : '儲存失敗';
+      dialogMessage = error instanceof Error ? error.message : '儲存失敗';
+    } finally {
+      saving = false;
     }
-  }
-
-  function editRecord(item: RecordItem) {
-    form = { ...createBlankRecord(activeModule), ...item };
-    editingId = item.id;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function duplicateRecord(item: RecordItem) {
@@ -172,15 +200,20 @@
 
     const module = activeModule;
     const activeRepository = getRepository(module);
-    const imported = recordsFromCsv(module, await file.text());
     let success = 0;
-    for (const item of imported) {
-      await activeRepository.create(item);
-      success += 1;
+    try {
+      const imported = recordsFromCsv(module, await file.text());
+      for (const item of imported) {
+        await activeRepository.create(item);
+        success += 1;
+      }
+      if (activeModule === module) importMessage = `已匯入 ${success} 筆資料（${file.name}）`;
+    } catch (error) {
+      if (activeModule === module) importMessage = `已匯入 ${success} 筆，${error instanceof Error ? error.message : '匯入失敗'}`;
+    } finally {
+      input.value = '';
+      await loadRecords(module);
     }
-    await loadRecords(module);
-    importMessage = `已匯入 ${success}/${imported.length} 筆：${file.name}`;
-    input.value = '';
   }
 
   function exportCsv() {
@@ -216,146 +249,106 @@
   }
 
   function saveDatabaseConfig() {
+    dbConfig = { ...draftConfig };
     saveBack4appConfig(dbConfig);
-    syncMessage = isBack4appReady(dbConfig) ? 'Back4app 設定已儲存' : 'Back4app 設定未完整，將使用 localStorage';
+    dialogMessage = isBack4appReady(dbConfig) ? 'Back4app 設定已儲存' : '目前使用本機儲存';
     void loadRecords(activeModule);
   }
 
   async function testDatabaseConnection() {
-    if (!isBack4appReady(dbConfig)) {
-      syncMessage = '請先填入 Endpoint、Application ID 與 Master Key';
+    if (!isBack4appReady(draftConfig)) {
+      dialogMessage = '請先填入 Endpoint、Application ID 與 Master Key';
       return;
     }
-
     try {
-      await getRepository(activeModule).testConnection();
-      syncMessage = `Back4app 連線成功：${activeModule.className}`;
+      await new FengbroRepository(activeModule, draftConfig).testConnection();
+      dialogMessage = `Back4app 已連線至 ${activeModule.className}`;
     } catch (error) {
-      syncMessage = error instanceof Error ? error.message : 'Back4app 連線失敗';
+      dialogMessage = error instanceof Error ? error.message : 'Back4app 連線失敗';
     }
   }
 
   function useLocalStorage() {
-    dbConfig = { ...defaultBack4appConfig, appId: '', masterKey: '' };
+    draftConfig = { ...defaultBack4appConfig, appId: '', masterKey: '' };
     saveDatabaseConfig();
-  }
-
-  function toolTabLabel(tab: ToolTab) {
-    if (tab === 'price') return '鋒兄比價';
-    if (tab === 'phone') return '手機比價';
-    if (tab === 'tube') return '鋒兄Tube';
-    return '鋒兄金融';
-  }
-
-  function todayLabel() {
-    return new Intl.DateTimeFormat('zh-TW', {
-      month: 'long',
-      day: 'numeric',
-      weekday: 'long',
-      timeZone: 'Asia/Taipei'
-    }).format(new Date());
   }
 </script>
 
 <svelte:head>
+  <title>{activeModule.title} · FengBro AI</title>
   <link rel="icon" href="/favicon.svg" />
-  <meta name="description" content="鋒兄 Back4app SvelteKit CRUD workspace with CSV import and export." />
+  <meta name="description" content="鋒兄個人工作台，管理訂閱、庫存、帳號與日常紀錄。" />
 </svelte:head>
 
-<div class="ambient-backdrop" aria-hidden="true"></div>
-<div class="ambient-topglow" aria-hidden="true"></div>
-
 <div class="app-shell">
-  <AppNav
-    modules={menuModules}
-    {activeModule}
-    activeLabel={activeSurfaceLabel}
-    {toolTab}
-    onSelect={selectModule}
-    onToolTabChange={(tab) => (toolTab = tab)}
-  />
+  <AppNav modules={menuModules} {activeModule} {mode} onSelect={selectModule} onDatabase={openDatabase} />
+  <main class="workspace" id="content" tabindex="-1">
+    <header class="page-head">
+      <div><h1>{activeModule.title}</h1><p>{activeModule.description}</p></div>
+      {#if activeModule.id !== 'tools'}
+        <button class="primary add-button" type="button" on:click={() => openRecord()}><Plus size={18} />新增{activeModule.short}</button>
+      {/if}
+    </header>
 
-  <div class="app-body">
-    <main class="workspace">
-      <div class="workspace-inner">
-        <header class="page-head">
-          <div class="page-head-main">
-            <p class="eyebrow">Console View · {activeSurfaceLabel}</p>
-            <h2>{activeModule.title}</h2>
-            <p class="lede">{activeModule.description}</p>
-            <div class="page-meta">
-              <span class="meta-pill"><small>Today</small>{todayLabel()}</span>
-              <span class="meta-pill"><small>Modules</small>{menuModules.length} 個模組</span>
-              {#if activeModule.id !== 'tools'}
-                <span class="meta-pill"><small>Class</small>{activeModule.className}</span>
-              {/if}
-            </div>
-          </div>
+    {#if activeModule.id === 'tools'}
+      <ToolPanel {toolTab} onTabChange={(tab) => (toolTab = tab)} />
+    {:else}
+      <StatsRow {activeModule} {records} {mode} />
+      {#if syncMessage}<p role="alert" class="notice">{syncMessage}</p>{/if}
 
-          {#if activeModule.id !== 'tools'}
-            <div class="head-actions">
-              <button class="secondary" type="button" on:click={() => (dbPanelOpen = !dbPanelOpen)}>
-                {isBack4appReady(dbConfig) ? 'Back4app 已啟用' : '設定 Back4app'}
-              </button>
-              <label class="file-button">
-                匯入 CSV
-                <input type="file" accept=".csv,text/csv" on:change={importCsv} />
-              </label>
-              <button class="secondary" type="button" on:click={exportCsv}>匯出 CSV</button>
+      <section class="list-panel" aria-labelledby="list-heading">
+        <div class="list-title">
+          <h2 id="list-heading"><List size={19} />{activeModule.short}清單</h2>
+          <ActionMenu label="清單管理選項" actions={[
+            { label: '載入範例', icon: RotateCcw, run: resetSeed },
+            { label: '清空資料', icon: Trash2, run: clearModule, destructive: true }
+          ]} />
+        </div>
+        <div class="list-toolbar">
+          {#if subscription}
+            <div class="filters" role="group" aria-label="篩選續訂狀態">
+              {#each [['all', '全部'], ['auto', '自動續訂'], ['off', '未啟用續訂']] as [value, label]}
+                <button type="button" aria-pressed={renewalFilter === value} on:click={() => renewalFilter = value}>{label}{#if value === 'all'}<small>{records.length}</small>{/if}</button>
+              {/each}
             </div>
           {/if}
-        </header>
-
-        {#if activeModule.id === 'tools'}
-          <ToolPanel {toolTab} onTabChange={(tab) => (toolTab = tab)} />
+          <label class="search-field"><Search size={16} /><input type="search" bind:value={query} placeholder={'搜尋' + activeModule.short + '…'} aria-label={'搜尋' + activeModule.short} /></label>
+        </div>
+        {#if loadingRecords}
+          <div class="empty" role="status">讀取資料中…</div>
         {:else}
-          {#if dbPanelOpen}
-            <Back4appPanel
-              bind:config={dbConfig}
-              {activeModule}
-              onSave={saveDatabaseConfig}
-              onTest={testDatabaseConnection}
-              onUseLocal={useLocalStorage}
-            />
-          {/if}
-
-          <StatsRow {activeModule} recordCount={records.length} {totalAmount} {mode} />
-
-          {#if syncMessage}
-            <p class="notice">{syncMessage}</p>
-          {/if}
-          {#if loadingRecords}
-            <p class="notice">讀取資料中...</p>
-          {/if}
-
-          <RecordForm bind:form {activeModule} {editingId} onSubmit={submitRecord} onCancel={cancelEdit} />
-
-          <section class="panel">
-            <div class="list-head">
-              <div class="search">
-                <input bind:value={query} placeholder={`搜尋 ${activeModule.short}`} aria-label={`搜尋 ${activeModule.short}`} />
-              </div>
-              <div class="compact-actions">
-                <button class="ghost" type="button" on:click={resetSeed}>載入範例</button>
-                <button class="danger" type="button" on:click={clearModule}>清空</button>
-              </div>
-            </div>
-
-            {#if importMessage}
-              <p class="notice" style="margin-top:0.75rem;margin-bottom:0">{importMessage}</p>
-            {/if}
-          </section>
-
-          <RecordList
-            {activeModule}
-            records={filteredRecords}
-            onEdit={editRecord}
-            onDuplicate={duplicateRecord}
-            onDelete={deleteRecord}
-            onAdjustAmount={adjustAmount}
-          />
+          <RecordList {activeModule} records={filteredRecords} filtered={!!query.trim() || renewalFilter !== 'all'} onEdit={openRecord} onDuplicate={duplicateRecord} onDelete={deleteRecord} onAdjustAmount={adjustAmount} />
         {/if}
-      </div>
-    </main>
-  </div>
+        <div class="list-footer" role="status"><span class="tiny-dot green"></span>{filteredRecords.length === records.length ? '共 ' + records.length + ' 筆資料' : '顯示 ' + filteredRecords.length + ' 筆，共 ' + records.length + ' 筆'}</div>
+      </section>
+
+      <section class="data-tools" aria-labelledby="data-heading">
+        <h2 id="data-heading">資料工具</h2>
+        <div class="tool-shortcuts">
+          <input type="file" accept=".csv,text/csv" bind:this={fileInput} on:change={importCsv} hidden />
+          {#each [
+            { title: '匯入 CSV', hint: '從檔案加入資料', icon: FileUp, run: () => fileInput.click() },
+            { title: '匯出 CSV', hint: '下載目前模組資料', icon: FileDown, run: exportCsv },
+            { title: '資料庫設定', hint: mode === 'back4app' ? '已使用 Back4app' : '連接 Back4app', icon: Database, run: openDatabase }
+          ] as tool}
+            <button type="button" class="shortcut" on:click={tool.run}><span class="shortcut-icon"><svelte:component this={tool.icon} size={20} /></span><span><strong>{tool.title}</strong><small>{tool.hint}</small></span><ArrowUpRight size={15} /></button>
+          {/each}
+        </div>
+        {#if importMessage}<p class="notice" role="status">{importMessage}</p>{/if}
+      </section>
+    {/if}
+  </main>
 </div>
+
+<dialog class="editor-dialog" bind:this={dialog} aria-labelledby="dialog-title" on:cancel={(event) => { if (saving) event.preventDefault(); }}>
+  <div class="dialog-head">
+    <h2 id="dialog-title">{panel === 'database' ? '資料庫設定' : (editingId ? '編輯' : '新增') + activeModule.short}</h2>
+    <button class="icon-button" type="button" disabled={saving} aria-label="關閉視窗" on:click={() => dialog.close()}><X size={20} /></button>
+  </div>
+  {#if dialogMessage}<p class="notice" role="status">{dialogMessage}</p>{/if}
+  {#if panel === 'database'}
+    <Back4appPanel bind:config={draftConfig} {activeModule} onSave={saveDatabaseConfig} onTest={testDatabaseConnection} onUseLocal={useLocalStorage} />
+  {:else}
+    <RecordForm bind:form {activeModule} {editingId} {saving} onSubmit={submitRecord} onCancel={() => { if (!saving) dialog.close(); }} />
+  {/if}
+</dialog>

@@ -4,6 +4,7 @@
   export let activeModule: ModuleConfig;
   export let form: RecordItem;
   export let editingId = '';
+  export let saving = false;
   export let onSubmit: () => void;
   export let onCancel: () => void;
 
@@ -13,16 +14,6 @@
 </script>
 
 <section class="panel editor">
-  <div class="section-title">
-    <div>
-      <h3>{editingId ? '編輯資料' : '新增資料'}</h3>
-      <p>{editingId ? '修改後按儲存更新目前資料。' : '填入欄位後新增到目前模組。'}</p>
-    </div>
-    {#if editingId}
-      <button class="ghost" type="button" on:click={onCancel}>取消編輯</button>
-    {/if}
-  </div>
-
   <form class="form-grid" on:submit|preventDefault={onSubmit}>
     {#each activeModule.fields as field}
       <label class:wide={field.type === 'textarea'}>
@@ -46,6 +37,7 @@
         {:else}
           <input
             type={field.type || 'text'}
+            step={field.type === 'number' && ['price', 'deposit'].includes(field.key) ? 'any' : undefined}
             placeholder={field.placeholder || field.label}
             value={String(form[field.key] ?? '')}
             on:input={(event) => setField(field.key, (event.currentTarget as HTMLInputElement).value)}
@@ -55,8 +47,8 @@
     {/each}
 
     <div class="form-actions">
-      <button class="primary" type="submit">{editingId ? '儲存修改' : '新增資料'}</button>
-      <button class="secondary" type="button" on:click={onCancel}>清空表單</button>
+      <button class="primary" type="submit" disabled={saving}>{saving ? '儲存中…' : editingId ? '儲存修改' : '新增資料'}</button>
+      <button class="secondary" type="button" disabled={saving} on:click={onCancel}>取消</button>
     </div>
   </form>
 </section>

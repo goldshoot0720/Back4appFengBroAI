@@ -1,222 +1,117 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import type { ToolTab } from '$lib/components/ToolPanel.svelte';
-  import type { ModuleConfig } from '$lib/types';
-  import { applyTheme, nextTheme, readTheme, themeGlyph, themeLabel, type ThemeMode } from '$lib/theme';
+  import { onMount, tick } from 'svelte';
+  import CalendarDays from '@lucide/svelte/icons/calendar-days';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
+  import CreditCard from '@lucide/svelte/icons/credit-card';
+  import Database from '@lucide/svelte/icons/database';
+  import KeyRound from '@lucide/svelte/icons/key-round';
+  import Landmark from '@lucide/svelte/icons/landmark';
+  import Menu from '@lucide/svelte/icons/menu';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Moon from '@lucide/svelte/icons/moon';
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+  import Package from '@lucide/svelte/icons/package';
+  import PanelsTopLeft from '@lucide/svelte/icons/panels-top-left';
+  import Repeat2 from '@lucide/svelte/icons/repeat-2';
+  import Settings from '@lucide/svelte/icons/settings';
+  import Sun from '@lucide/svelte/icons/sun';
+  import Wrench from '@lucide/svelte/icons/wrench';
+  import X from '@lucide/svelte/icons/x';
+  import { applyTheme, nextTheme, readTheme, themeLabel, type ThemeMode } from '$lib/theme';
+  import type { ModuleConfig, RepositoryMode } from '$lib/types';
 
   export let modules: ModuleConfig[];
   export let activeModule: ModuleConfig;
-  export let activeLabel = '';
-  export let toolTab: ToolTab = 'price';
+  export let mode: RepositoryMode;
   export let onSelect: (module: ModuleConfig) => void;
-  export let onToolTabChange: (tab: ToolTab) => void = () => undefined;
+  export let onDatabase: () => void;
 
-  const toolChildren: Array<{ id: ToolTab; label: string; icon: string; subtitle: string }> = [
-    { id: 'price', label: '鋒兄比價', icon: '⌕', subtitle: 'BigGo 歷史價' },
-    { id: 'phone', label: '手機比價', icon: '▯', subtitle: '地標 / 傑昇' },
-    { id: 'tube', label: '鋒兄Tube', icon: '▷', subtitle: 'YouTube RSS' },
-    { id: 'finance', label: '鋒兄金融', icon: '▥', subtitle: 'Yahoo 報價' }
+  const icons = { subscription: CreditCard, food: Package, article: NotebookPen, commonaccount: KeyRound, bank: Landmark, routine: Repeat2, tools: Wrench, settings: Settings, about: CircleQuestionMark };
+  const utilityIds = new Set(['tools', 'settings', 'about']);
+  const groups = [
+    { title: '工作空間', utility: false },
+    { title: '工具與系統', utility: true }
   ];
-
-  let themeMode: ThemeMode = 'system';
-  let sheetOpen = false;
-
-  $: toolsModule = modules.find((module) => module.id === 'tools');
-  $: dockModules = modules.slice(0, 4);
-  $: isDockActive = dockModules.some((module) => module.id === activeModule.id);
-  $: showSubnav = activeModule.id === 'tools';
-
+  let theme: ThemeMode = 'system';
+  let mobileOpen = false;
+  let trigger: HTMLButtonElement;
+  let sidebar: HTMLElement;
+  let date = '';
   onMount(() => {
-    themeMode = readTheme();
-    applyTheme(themeMode);
-
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const onSystemChange = () => {
-      if (themeMode === 'system') applyTheme('system');
-    };
-    media.addEventListener('change', onSystemChange);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') sheetOpen = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      media.removeEventListener('change', onSystemChange);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    theme = readTheme();
+    applyTheme(theme);
+    date = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Taipei' }).format(new Date());
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const change = () => { if (theme === 'system') applyTheme(theme); };
+    const wide = matchMedia('(min-width: 761px)');
+    const resize = () => { if (wide.matches) mobileOpen = false; };
+    media.addEventListener('change', change);
+    wide.addEventListener('change', resize);
+    return () => { media.removeEventListener('change', change); wide.removeEventListener('change', resize); };
   });
 
   function toggleTheme() {
-    themeMode = nextTheme(themeMode);
-    applyTheme(themeMode);
+    theme = nextTheme(theme);
+    applyTheme(theme);
   }
 
-  function pick(module: ModuleConfig) {
-    sheetOpen = false;
-    onSelect(module);
+  async function toggleNav() {
+    if (mobileOpen) {
+      closeNav();
+      return;
+    }
+    mobileOpen = true;
+    await tick();
+    sidebar.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
   }
 
-  function selectToolChild(tab: ToolTab) {
-    if (toolsModule && activeModule.id !== 'tools') onSelect(toolsModule);
-    onToolTabChange(tab);
+  function closeNav() {
+    if (mobileOpen) {
+      mobileOpen = false;
+      trigger?.focus();
+    }
   }
 </script>
 
-<!-- 平板圖示側欄 768–1023px -->
-<aside class="rail-nav" aria-label="模組導覽">
-  <div class="rail-head">
-    <span class="brand-mark">⌘</span>
+<svelte:window on:keydown={(event) => { if (event.key === 'Escape') closeNav(); }} />
+<a class="skip-link" href="#content">跳至主要內容</a>
+<header class="topbar">
+  <div class="breadcrumb">
+    <button class="icon-button mobile-trigger" type="button" aria-label={mobileOpen ? '關閉導覽' : '開啟導覽'} aria-expanded={mobileOpen} aria-controls="workspace-nav" bind:this={trigger} on:click={toggleNav}>
+      {#if mobileOpen}<X size={20} />{:else}<Menu size={20} />{/if}
+    </button>
+    <PanelsTopLeft size={17} class="crumb-icon" /><span>工作台</span><ChevronRight size={13} /><strong>{activeModule.title}</strong>
   </div>
-  <nav class="rail-items" aria-label="主要導覽">
-    {#each modules as module}
-      <button
-        type="button"
-        title={module.title}
-        aria-current={module.id === activeModule.id ? 'page' : undefined}
-        class:active={module.id === activeModule.id}
-        on:click={() => pick(module)}
-      >
-        <span class="glyph">{module.icon}</span>
-        <span class="label">{module.short}</span>
-      </button>
+  <div class="topbar-end">
+    <span class="today"><CalendarDays size={15} />{date}</span>
+    <button class="icon-button" type="button" aria-label={'切換主題，' + themeLabel(theme)} title={themeLabel(theme)} on:click={toggleTheme}>
+      {#if theme === 'dark'}<Moon size={18} />{:else if theme === 'light'}<Sun size={18} />{:else}<Monitor size={18} />{/if}
+    </button>
+  </div>
+</header>
+{#if mobileOpen}<button class="nav-backdrop" type="button" aria-label="收合導覽" on:click={closeNav}></button>{/if}
+<aside bind:this={sidebar} class="sidebar" class:expanded={mobileOpen} id="workspace-nav" on:focusout={(event) => { if (mobileOpen && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger) closeNav(); }}>
+  <div class="brand">
+    <span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div><strong>FengBro <b>AI</b></strong><small>個人工作台</small></div>
+  </div>
+  <nav aria-label="模組導覽">
+    {#each groups as group}
+      <div class="nav-group">
+        <p>{group.title}</p>
+        {#each modules.filter((module) => utilityIds.has(module.id) === group.utility) as module}
+          <button type="button" title={module.title} aria-current={module.id === activeModule.id ? 'page' : undefined} on:click={() => { closeNav(); onSelect(module); }}>
+            <svelte:component this={icons[module.id as keyof typeof icons]} size={18} strokeWidth={1.7} />
+            <span>{module.title}</span>{#if module.id === activeModule.id}<i class="active-dot"></i>{/if}
+          </button>
+        {/each}
+      </div>
     {/each}
   </nav>
-  <div class="rail-foot">
-    <button type="button" on:click={toggleTheme} title={themeLabel(themeMode)}>
-      <span class="glyph">{themeGlyph(themeMode)}</span>
-      <span class="label">主題</span>
-    </button>
-  </div>
+  <button class="storage-mode" type="button" on:click={() => { closeNav(); onDatabase(); }}>
+    <span class="storage-icon"><Database size={17} /></span>
+    <span><small>資料儲存</small><strong><i></i>{mode === 'back4app' ? 'Back4app' : '本機模式'}</strong></span>
+    <ChevronRight size={15} />
+  </button>
 </aside>
-
-<header class="chrome">
-  <div class="chrome-row">
-    <div class="brand">
-      <span class="brand-mark">⌘</span>
-      <div class="brand-text">
-        <p>FengBro</p>
-        <h1 class="chrome-title">{activeLabel || activeModule.title}</h1>
-      </div>
-    </div>
-
-    <nav class="top-tabs" aria-label="主要導覽">
-      {#each modules as module}
-        <button
-          type="button"
-          aria-current={module.id === activeModule.id ? 'page' : undefined}
-          class:active={module.id === activeModule.id}
-          on:click={() => pick(module)}
-        >
-          <span class="glyph">{module.icon}</span>
-          <span>
-            <strong>{module.short}</strong>
-            <small>{module.className}</small>
-          </span>
-        </button>
-      {/each}
-    </nav>
-
-    <div class="chrome-actions">
-      <div class="mode-cluster">
-        <button
-          class="icon-button"
-          type="button"
-          on:click={toggleTheme}
-          aria-label={`切換主題（目前：${themeLabel(themeMode)}）`}
-          title={themeLabel(themeMode)}
-        >
-          {themeGlyph(themeMode)}
-        </button>
-        <div class="mode-label">
-          <p>Design Mode</p>
-          <strong>Impeccable 2026</strong>
-        </div>
-      </div>
-      <button
-        class="icon-button menu-button"
-        type="button"
-        aria-expanded={sheetOpen}
-        aria-controls="module-sheet"
-        aria-label={sheetOpen ? '關閉選單' : '開啟選單'}
-        on:click={() => (sheetOpen = !sheetOpen)}
-      >
-        {sheetOpen ? '✕' : '☰'}
-      </button>
-    </div>
-  </div>
-
-  {#if showSubnav}
-    <div class="subnav-row">
-      <nav class="subnav" aria-label="鋒兄工具子項目">
-        {#each toolChildren as child}
-          <button
-            type="button"
-            aria-current={toolTab === child.id ? 'page' : undefined}
-            class:active={toolTab === child.id}
-            on:click={() => selectToolChild(child.id)}
-          >
-            <span class="glyph">{child.icon}</span>
-            <span>
-              <strong>{child.label}</strong>
-              <small>{child.subtitle}</small>
-            </span>
-          </button>
-        {/each}
-      </nav>
-    </div>
-  {/if}
-</header>
-
-<!-- 手機底部 dock -->
-<nav class="dock" aria-label="手機快捷選單">
-  <div class="dock-inner">
-    {#each dockModules as module}
-      <button
-        type="button"
-        aria-current={module.id === activeModule.id ? 'page' : undefined}
-        class:active={module.id === activeModule.id}
-        on:click={() => pick(module)}
-      >
-        <span class="glyph">{module.icon}</span>
-        <span class="label">{module.short}</span>
-      </button>
-    {/each}
-    <button
-      type="button"
-      class:active={sheetOpen || !isDockActive}
-      aria-expanded={sheetOpen}
-      aria-controls="module-sheet"
-      on:click={() => (sheetOpen = !sheetOpen)}
-    >
-      <span class="glyph">⊞</span>
-      <span class="label">更多</span>
-    </button>
-  </div>
-</nav>
-
-{#if sheetOpen}
-  <button class="sheet-backdrop" type="button" aria-label="關閉選單背景" on:click={() => (sheetOpen = false)}></button>
-  <div id="module-sheet" class="sheet" role="dialog" aria-modal="true" aria-label="全部模組">
-    <span class="sheet-handle" aria-hidden="true"></span>
-    <div class="sheet-head">
-      <strong>全部模組</strong>
-      <button class="icon-button menu-button" type="button" aria-label="關閉選單" on:click={() => (sheetOpen = false)}>✕</button>
-    </div>
-    <div class="sheet-body">
-      <div class="sheet-grid">
-        {#each modules as module}
-          <button
-            type="button"
-            aria-current={module.id === activeModule.id ? 'page' : undefined}
-            class:active={module.id === activeModule.id}
-            on:click={() => pick(module)}
-          >
-            <span class="glyph">{module.icon}</span>
-            <span class="label">{module.short}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
-  </div>
-{/if}

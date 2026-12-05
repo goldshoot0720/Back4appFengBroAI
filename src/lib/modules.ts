@@ -8,10 +8,10 @@ const commonAccountSites = Array.from({ length: 37 }, (_, index) => [
 export const modules: ModuleConfig[] = [
   {
     id: 'subscription',
-    title: '鋒兄訂閱',
+    title: '訂閱管理',
     short: '訂閱',
     icon: '訂',
-    description: '續訂、扣款日、帳號與幣別管理。CSV 欄位相容 appwrite-subscription。',
+    description: '集中查看訂閱費用、扣款日期與自動續訂狀態。',
     csvName: 'appwrite-subscription',
     className: 'subscription',
     fields: [
@@ -49,10 +49,10 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'food',
-    title: '鋒兄食品（＋商品庫存）',
+    title: '食品庫存',
     short: '食品',
     icon: '食',
-    description: '保存期限、數量、價格、店家與照片 URL，支援快速增減庫存。',
+    description: '查看食品效期、購買價格，快速調整庫存數量。',
     csvName: 'appwrite-food',
     className: 'food',
     fields: [
@@ -87,10 +87,10 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'article',
-    title: '鋒兄筆記',
+    title: '個人筆記',
     short: '筆記',
     icon: '筆',
-    description: '文章、想法、連結與附件欄位，對應 appwrite-article。',
+    description: '整理文章、想法、參考連結與附件。',
     csvName: 'appwrite-article',
     className: 'article',
     fields: [
@@ -123,10 +123,10 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'commonaccount',
-    title: '鋒兄常用',
+    title: '常用帳號',
     short: '常用',
     icon: '常',
-    description: '常用帳號與多組站台備註，保留 37 組 site/note 欄位。',
+    description: '集中管理常用帳號、站台與備註。',
     csvName: 'appwrite-commonaccount',
     className: 'commonaccount',
     fields: [{ key: 'name', label: '帳號名稱' }, ...commonAccountSites],
@@ -229,7 +229,7 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'bank',
-    title: '鋒兄銀行（+電子票證）',
+    title: '銀行帳戶',
     short: '銀行',
     icon: '銀',
     description: '銀行、電子票證、餘額、金融卡與帳號資訊。',
@@ -273,7 +273,7 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'routine',
-    title: '鋒兄例行',
+    title: '例行事項',
     short: '例行',
     icon: '例',
     description: '例行事項、最近日期、連結與照片。',
@@ -324,7 +324,7 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'settings',
-    title: '鋒兄設定',
+    title: '工作台設定',
     short: '設定',
     icon: '設',
     description: 'Back4app 與本機工作台設定。',
@@ -339,7 +339,7 @@ export const modules: ModuleConfig[] = [
   },
   {
     id: 'about',
-    title: '鋒兄關於',
+    title: '關於工作台',
     short: '關於',
     icon: '關',
     description: '專案說明、版本紀錄與重要連結。',
